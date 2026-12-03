@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#0a0e13"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>SonoGard — décibels et alertes</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0e13;--card:#121a23;--line:#22303d;--txt:#e8eef5;--muted:#8aa0b3;
+  --green:#34d399;--amber:#fbbf24;--red:#f87171;--accent:#38bdf8;
+}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif}
+body{max-width:760px;margin:0 auto;padding:18px 14px 44px}
+h1{font-size:19px;margin:0;letter-spacing:.2px}
+h1 span{color:var(--accent)}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 4px 14px}
+header small{color:var(--muted);font-size:12px}
+.card{background:linear-gradient(180deg,#131c26,#0f161e);border:1px solid var(--line);
+  border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);
+  margin:0 0 12px;font-weight:600}
+.meter{text-align:center;position:relative;overflow:hidden}
+.reading{display:flex;align-items:flex-start;justify-content:center;gap:6px;line-height:1}
+#level{font-size:76px;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-2px;
+  transition:color .2s}
+.unit{font-size:17px;color:var(--muted);margin-top:14px;font-weight:500}
+#state{margin-top:8px;font-size:13px;color:var(--muted);min-height:18px}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;
+  border:1px solid var(--line);margin-top:10px;color:var(--muted)}
+.barwrap{margin:20px 4px 6px}
+.bar{position:relative;height:14px;border-radius:7px;
+  background:linear-gradient(90deg,#1b5c46 0%,#2ea36f 28%,#c9a227 58%,#b23b3f 78%,#e5484d 100%);
+  opacity:.9}
+.needle{position:absolute;top:-7px;width:4px;height:28px;border-radius:3px;background:#fff;
+  box-shadow:0 0 10px rgba(255,255,255,.75);transition:left .09s linear;left:0}
+.tick{position:absolute;top:-4px;width:2px;height:22px;background:rgba(10,14,19,.65);border-radius:1px}
+.scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin:6px 2px 0}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.metrics div{background:#0d141b;border:1px solid var(--line);border-radius:12px;padding:9px 6px}
+.metrics label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.06em;margin-bottom:4px}
+.metrics b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.alerted{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(248,113,113,.0)}50%{box-shadow:0 0 0 3px rgba(248,113,113,.45)}}
+.controls{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;border-radius:12px;border:1px solid var(--line);background:#18222d;color:var(--txt);
+  padding:12px 18px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s;flex:1 1 auto}
+button:active{transform:scale(.98)}
+button.primary{background:linear-gradient(180deg,#2fbf8f,#1e9e75);border-color:#2fbf8f;color:#04140e}
+button.danger{background:linear-gradient(180deg,#e4575b,#c23b40);border-color:#e4575b;color:#1a0506}
+button.ghost{background:transparent}
+button:disabled{opacity:.45;cursor:not-allowed}
+canvas{width:100%;height:130px;display:block;border-radius:10px;background:#0b1219}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;
+  border-bottom:1px solid rgba(34,48,61,.6)}
+.row:last-child{border-bottom:none}
+.row label{font-size:14px;color:var(--txt)}
+.row .hint{font-size:11px;color:var(--muted);display:block;margin-top:2px}
+.inputs{display:flex;gap:8px;align-items:center}
+input[type=number]{width:82px;background:#0b1219;border:1px solid var(--line);color:var(--txt);
+  border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;text-align:right}
+input[type=number]:focus{outline:none;border-color:var(--accent)}
+.switch{position:relative;width:46px;height:26px;flex:0 0 auto}
+.switch input{opacity:0;width:100%;height:100%;margin:0;position:absolute;z-index:2}
+.switch span{position:absolute;inset:0;background:#22303d;border-radius:999px;transition:.2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#8aa0b3;transition:.2s}
+.switch input:checked + span{background:#1e9e75}
+.switch input:checked + span::after{transform:translateX(20px);background:#eafff7}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:none;border-radius:0;padding:8px 14px;font-size:13px;background:#0b1219}
+.seg button.on{background:#1c2a38;color:var(--accent)}
+#log{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}
+#log li{display:flex;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid rgba(34,48,61,.5);
+  font-size:13px;font-variant-numeric:tabular-nums}
+#log li:last-child{border-bottom:none}
+#log .t{color:var(--muted);width:66px;flex:0 0 auto}
+#log .lvl{font-weight:600;width:74px;text-align:right;flex:0 0 auto}
+#log .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.empty{color:var(--muted);font-size:13px;padding:8px 2px}
+.foot{font-size:11px;line-height:1.6;color:var(--muted);padding:0 4px}
+.foot b{color:#b9c9d6}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#1b2733;
+  border:1px solid #2e4152;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:420px){
+  #level{font-size:64px}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .row{flex-direction:row;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<noscript>
+<div style="margin:0 0 14px;padding:14px 16px;border-radius:14px;background:#3a1e1e;border:1px solid #7f2d31;color:#ffd9d9;font-size:13px;line-height:1.5">
+  <b>JavaScript est bloqué.</b> Cette page s'affiche probablement dans un aperçu (WhatsApp, Fichiers, Quick Look) qui n'exécute pas les scripts, d'où des boutons inactifs. Ouvrez le fichier dans Chrome, Safari ou Edge pour l'utiliser.
+</div>
+</noscript>
+<header>
+  <h1>Sono<span>Gard</span></h1>
+  <small>mesure de bruit · alertes</small>
+</header>
+
+<section class="card meter" id="meterCard">
+  <div class="reading"><span id="level">--</span><span class="unit">dB<span id="wl">(A)</span></span></div>
+  <div id="state">Micro arrêté</div>
+  <div><span class="badge" id="badge">En attente</span></div>
+
+  <div class="barwrap">
+    <div class="bar" id="bar">
+      <div class="tick" id="tickAlert"></div>
+      <div class="tick" id="tickCrit"></div>
+      <div class="needle" id="needle" style="left:0"></div>
+    </div>
+    <div class="scale"><span>30</span><span>60</span><span>90</span><span>120</span></div>
+  </div>
+
+  <div class="metrics">
+    <div><label>Pic</label><b id="peak">--</b></div>
+    <div><label>Moy. 10 s</label><b id="leq">--</b></div>
+    <div><label>Max</label><b id="maxall">--</b></div>
+    <div><label>Temps &gt; seuil</label><b id="overtime">0 s</b></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="controls">
+    <button id="btnStart" class="primary">Démarrer l'écoute</button>
+    <button id="btnStop" class="danger" disabled>Arrêter</button>
+  </div>
+  <div class="controls" style="margin-top:10px">
+    <button id="btnTest" class="ghost">Tester une alerte</button>
+    <button id="btnDemo" class="ghost">Mode démo</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Niveau — 60 dernières secondes</h2>
+  <canvas id="graph"></canvas>
+</section>
+
+<section class="card">
+  <h2>Seuils et alertes</h2>
+
+  <div class="row">
+    <label>Seuil d'alerte
+      <span class="hint">déclenche une alerte quand le niveau dépasse</span>
+    </label>
+    <div class="inputs"><input id="thAlert" type="number" min="30" max="130" step="1" value="80"><span style="color:var(--muted);font-size:13px">dB</span></div>
+  </div>
+
+  <div class="row">
+    <label>Délai avant alerte
+      <span class="hint">durée de dépassement continu</span>
+    </label>
+    <div class="inputs"><input id="delayAlert" type="number" min="0" max="60" step="1" value="3"><span style="color:var(--muted);font-size:13px">s</span></div>
+  </div>
+
+  <div class="row">
+    <label>Répétition
+      <span class="hint">intervalle entre deux alertes si le bruit continue</span>
+    </label>
+    <div class="inputs"><input id="repeatAlert" type="number" min="5" max="600" step="5" value="60"><span style="color:var(--muted);font-size:13px">s</span></div>
+  </div>
+
+  <div class="row">
+    <label>Seuil critique
+      <span class="hint">alerte immédiate, niveau dangereux</span>
+    </label>
+    <div class="inputs"><input id="thCrit" type="number" min="30" max="140" step="1" value="95"><span style="color:var(--muted);font-size:13px">dB</span></div>
+  </div>
+
+  <div class="row">
+    <label>Calibrage
+      <span class="hint">ajustez pour coller à un sonomètre de référence</span>
+    </label>
+    <div class="inputs"><input id="offset" type="number" min="60" max="140" step="1" value="100"><span style="color:var(--muted);font-size:13px">dB</span></div>
+  </div>
+
+  <div class="row">
+    <label>Pondération</label>
+    <div class="seg">
+      <button data-w="A" class="on">A</button><button data-w="Z">Z</button>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Prévenir</h2>
+  <div class="row">
+    <label>Son d'alerte<span class="hint">bip dans le haut-parleur</span></label>
+    <div class="switch"><input id="optSound" type="checkbox" checked><span></span></div>
+  </div>
+  <div class="row">
+    <label>Notification<span class="hint">si le navigateur l'autorise</span></label>
+    <div class="switch"><input id="optNotif" type="checkbox" checked><span></span></div>
+  </div>
+  <div class="row">
+    <label>Vibration<span class="hint">sur mobile</span></label>
+    <div class="switch"><input id="optVibe" type="checkbox" checked><span></span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Journal <span id="logCount" style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0"></span></h2>
+  <ul id="log"><li class="empty" id="logEmpty">Aucune alerte pour l'instant.</li></ul>
+  <div class="controls" style="margin-top:12px">
+    <button id="btnCsv" class="ghost">Exporter en CSV</button>
+    <button id="btnClear" class="ghost">Effacer</button>
+  </div>
+</section>
+
+<p class="foot">
+  <b>Étalonnage :</b> un micro de téléphone n'est pas certifié. Comparez l'affichage avec un sonomètre
+  de référence et ajustez le calibrage. Les valeurs sont des estimations, pas des mesures légales.<br>
+  <b>Confidentialité :</b> l'audio est analysé dans le navigateur, rien n'est envoyé ni enregistré.<br>
+  <b>Limite :</b> l'écoute fonctionne tant que l'app est ouverte et l'écran allumé.
+</p>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var CFG_KEY = "sonogard.cfg.v1";
+  var SCALE_MIN = 30, SCALE_MAX = 120;
+
+  var S = {
+    running:false, demo:false,
+    ctx:null, stream:null, src:null, analyserA:null, analyserZ:null,
+    bufA:null, bufZ:null,
+    smooth:null, weight:"A", offset:100,
+    peak:null, maxAll:null, leqWin:[], hist:[], log:[],
+    aboveMs:0,
+    sound:true, notif:true, vibe:true,
+    alert:{th:80, delay:3, repeat:60},
+    crit:{th:95, delay:1, repeat:20},
+    st:{alert:{above:false, since:0, last:0}, crit:{above:false, since:0, last:0}},
+    timer:null, demoStart:0, flashUntil:0
+  };
+
+  function $(id){ return document.getElementById(id); }
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function fmt(v){ return (v==null || !isFinite(v)) ? "--" : v.toFixed(1); }
+  function now(){ return Date.now(); }
+  function hhmmss(d){
+    return d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  }
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- config ---------- */
+  function loadCfg(){
+    try{
+      var c = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+      if(c.thAlert!=null) S.alert.th = +c.thAlert;
+      if(c.delayAlert!=null) S.alert.delay = +c.delayAlert;
+      if(c.repeatAlert!=null) S.alert.repeat = +c.repeatAlert;
+      if(c.thCrit!=null) S.crit.th = +c.thCrit;
+      if(c.offset!=null) S.offset = +c.offset;
+      if(c.weight) S.weight = c.weight;
+      if(c.sound!=null) S.sound = !!c.sound;
+      if(c.notif!=null) S.notif = !!c.notif;
+      if(c.vibe!=null) S.vibe = !!c.vibe;
+
+      $("thAlert").value = S.alert.th;
+      $("delayAlert").value = S.alert.delay;
+      $("repeatAlert").value = S.alert.repeat;
+      $("thCrit").value = S.crit.th;
+      $("offset").value = S.offset;
+      $("optSound").checked = S.sound;
+      $("optNotif").checked = S.notif;
+      $("optVibe").checked = S.vibe;
+      setWeightUI();
+    }catch(e){}
+  }
+  function saveCfg(){
+    try{
+      localStorage.setItem(CFG_KEY, JSON.stringify({
+        thAlert:S.alert.th, delayAlert:S.alert.delay, repeatAlert:S.alert.repeat,
+        thCrit:S.crit.th, offset:S.offset, weight:S.weight,
+        sound:S.sound, notif:S.notif, vibe:S.vibe
+      }));
+    }catch(e){}
+  }
+
+  function setWeightUI(){
+    Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+      b.classList.toggle("on", b.dataset.w === S.weight);
+    });
+    $("wl").textContent = "(" + S.weight + ")";
+  }
+
+  /* ---------- audio ---------- */
+  function ensureCtx(){
+    if(!S.ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      S.ctx = new AC();
+    }
+    if(S.ctx.state === "suspended") S.ctx.resume();
+    return S.ctx;
+  }
+
+  function buildChain(){
+    var ctx = S.ctx;
+    S.analyserZ = ctx.createAnalyser();
+    S.analyserZ.fftSize = 2048;
+    S.analyserZ.smoothingTimeConstant = 0;
+    S.bufZ = new Float32Array(S.analyserZ.fftSize);
+
+    // Chaîne d'approximation de la pondération A (IEC 61672, approx.)
+    var hp1 = ctx.createBiquadFilter(); hp1.type="highpass"; hp1.frequency.value=20.599; hp1.Q.value=0.5;
+    var hp2 = ctx.createBiquadFilter(); hp2.type="highpass"; hp2.frequency.value=107.653; hp2.Q.value=0.5;
+    var lp1 = ctx.createBiquadFilter(); lp1.type="lowpass";  lp1.frequency.value=737.862; lp1.Q.value=0.5;
+    var lp2 = ctx.createBiquadFilter(); lp2.type="lowpass";  lp2.frequency.value=12194.217; lp2.Q.value=0.5;
+    var g   = ctx.createGain(); g.gain.value = Math.pow(10, -2/20);
+
+    S.analyserA = ctx.createAnalyser();
+    S.analyserA.fftSize = 2048;
+    S.analyserA.smoothingTimeConstant = 0;
+    S.bufA = new Float32Array(S.analyserA.fftSize);
+
+    S.src.connect(hp1); hp1.connect(hp2); hp2.connect(lp1); lp1.connect(lp2); lp2.connect(g); g.connect(S.analyserA);
+    S.src.connect(S.analyserZ);
+  }
+
+  function rms(arr){
+    var s = 0, n = arr.length;
+    for(var i=0;i<n;i++){ var v = arr[i]; s += v*v; }
+    return Math.sqrt(s/n);
+  }
+  function peakAbs(arr){
+    var p = 0, n = arr.length;
+    for(var i=0;i<n;i++){ var a = Math.abs(arr[i]); if(a>p) p=a; }
+    return p;
+  }
+  function dbFrom(x){
+    if(!(x>0)) return -100;
+    return 20*Math.log10(x);
+  }
+
+  async function start(){
+    if(S.running) return;
+    ensureCtx();
+    if(S.demo){
+      S.demoStart = now();
+      S.running = true;
+      beginLoop();
+      setRunningUI();
+      toast("Mode démo : niveau simulé");
+      return;
+    }
+    try{
+      S.stream = await navigator.mediaDevices.getUserMedia({
+        audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
+      });
+    }catch(err){
+      $("state").textContent = "Micro refusé ou indisponible — utilisez le mode démo.";
+      toast("Accès micro impossible : " + (err && err.name ? err.name : "erreur"));
+      return;
+    }
+    S.src = S.ctx.createMediaStreamSource(S.stream);
+    buildChain();
+    S.running = true;
+    beginLoop();
+    setRunningUI();
+    requestWakeLock();
+    if(S.notif && "Notification" in window && Notification.permission === "default"){
+      try{ await Notification.requestPermission(); }catch(e){}
+    }
+  }
+
+  function stop(){
+    S.running = false;
+    clearInterval(S.timer); S.timer = null;
+    if(S.stream){ S.stream.getTracks().forEach(function(t){ t.stop(); }); S.stream = null; }
+    S.src = null; S.analyserA = null; S.analyserZ = null;
+    S.smooth = null;
+    setRunningUI();
+    $("state").textContent = "Micro arrêté";
+    $("needle").style.left = "0%";
+    [$("tickAlert"),$("tickCrit")].forEach(function(t){ t.style.display="none"; });
+    $("meterCard").classList.remove("alerted");
+    $("badge").textContent = "En attente";
+    $("badge").style.color = "var(--muted)";
+    $("badge").style.borderColor = "var(--line)";
+    $("level").style.color = "var(--txt)";
+    $("level").textContent = "--";
+    releaseWakeLock();
+  }
+
+  function setRunningUI(){
+    $("btnStart").disabled = S.running;
+    $("btnStop").disabled = !S.running;
+    $("btnDemo").disabled = S.running;
+    if(S.running){
+      $("state").textContent = S.demo ? "Démo — niveau simulé" : "Écoute en cours — laissez l'app ouverte";
+    }
+  }
+
+  /* ---------- wake lock ---------- */
+  var wl = null;
+  async function requestWakeLock(){
+    try{ if("wakeLock" in navigator) wl = await navigator.wakeLock.request("screen"); }catch(e){}
+  }
+  function releaseWakeLock(){ try{ if(wl){ wl.release(); wl = null; } }catch(e){} }
+  document.addEventListener("visibilitychange", function(){ if(S.running && document.visibilityState === "visible") requestWakeLock(); });
+
+  /* ---------- demo signal ---------- */
+  function demoLevel(t){
+    var s = 44 + 8*Math.sin(t/9000) + 3*Math.sin(t/2300) + (Math.random()*5-2.5);
+    var cycle = (t % 24000);
+    if(cycle > 15000 && cycle < 19500){ s += 40 + 6*Math.sin(t/400); }
+    return s;
+  }
+
+  /* ---------- loop ---------- */
+  function beginLoop(){
+    S.smooth = null; S.peak = null; S.maxAll = null; S.leqWin = []; S.hist = []; S.aboveMs = 0;
+    S.st.alert = {above:false, since:0, last:0};
+    S.st.crit  = {above:false, since:0, last:0};
+    clearInterval(S.timer);
+    S.timer = setInterval(tick, 50);
+    drawGraph();
+  }
+
+  function tick(){
+    if(!S.running) return;
+    var t = now(), raw;
+
+    if(S.demo){
+      raw = demoLevel(t);
+      S.peak = raw;
+    } else {
+      if(!S.analyserA) return;
+      S.analyserA.getFloatTimeDomainData(S.bufA);
+      S.analyserZ.getFloatTimeDomainData(S.bufZ);
+      var useA = S.weight === "A";
+      var r = rms(useA ? S.bufA : S.bufZ);
+      raw = dbFrom(r) + S.offset;
+      var pk = dbFrom(peakAbs(useA ? S.bufA : S.bufZ)) + S.offset;
+      S.peak = pk;
+    }
+
+    raw = clamp(raw, 0, 160);
+    S.smooth = (S.smooth == null) ? raw : S.smooth + (raw - S.smooth) * 0.25;
+    var lvl = S.smooth;
+
+    if(S.maxAll == null || lvl > S.maxAll) S.maxAll = lvl;
+
+    // Leq fenêtre 10 s (200 échantillons à 50 ms)
+    var ms = Math.pow(10, lvl/10);
+    S.leqWin.push(ms);
+    if(S.leqWin.length > 200) S.leqWin.shift();
+
+    if(lvl >= S.alert.th) S.aboveMs += 50;
+
+    evalRule("alert", lvl, t);
+    evalRule("crit", lvl, t);
+
+    if(!S.hist.length || t - S.hist[S.hist.length-1].t >= 200){
+      S.hist.push({t:t, v:lvl});
+      if(S.hist.length > 320) S.hist.shift();
+    }
+
+    render(lvl);
+  }
+
+  function evalRule(kind, lvl, t){
+    var rule = S[kind], st = S.st[kind];
+    var above = lvl >= rule.th;
+
+    if(above){
+      if(!st.above){ st.above = true; st.since = t; }
+      var dur = (t - st.since) / 1000;
+      if(dur >= rule.delay){
+        if(st.last === 0 || (t - st.last) >= rule.repeat*1000){
+          st.last = t;
+          fire(kind, lvl);
+        }
+      }
+    } else if(st.above && lvl < rule.th - 2){
+      st.above = false; st.since = 0; st.last = 0;
+    }
+  }
+
+  function fire(kind, lvl){
+    var crit = kind === "crit";
+    S.log.unshift({ t: now(), lvl: lvl, kind: kind });
+    if(S.log.length > 200) S.log.pop();
+    renderLog();
+
+    beep(crit);
+    if(S.vibe && navigator.vibrate){
+      try{ navigator.vibrate(crit ? [250,120,250,120,250] : [200,120,200]); }catch(e){}
+    }
+    if(S.notif && "Notification" in window && Notification.permission === "granted"){
+      try{
+        new Notification(crit ? "Niveau critique" : "Bruit trop élevé", {
+          body: lvl.toFixed(0) + " dB — " + hhmmss(new Date()),
+          tag: "sonogard"
+        });
+      }catch(e){}
+    }
+    S.flashUntil = now() + 1500;
+    toast((crit ? "Critique : " : "Alerte : ") + lvl.toFixed(0) + " dB");
+  }
+
+  var beepCtx = null;
+  function beep(crit){
+    if(!S.sound) return;
+    try{
+      if(!beepCtx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        beepCtx = new AC();
+      }
+      if(beepCtx.state === "suspended") beepCtx.resume();
+      var seq = crit ? [0, 0.28, 0.56] : [0];
+      var base = crit ? 880 : 620;
+      seq.forEach(function(off, i){
+        var t0 = beepCtx.currentTime + off;
+        var o = beepCtx.createOscillator(), g = beepCtx.createGain();
+        o.type = "square";
+        o.frequency.value = crit ? (i % 2 ? 660 : base) : base;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+        o.connect(g); g.connect(beepCtx.destination);
+        o.start(t0); o.stop(t0 + 0.24);
+      });
+    }catch(e){}
+  }
+
+  /* ---------- rendering ---------- */
+  function levelColor(lvl){
+    if(lvl >= S.crit.th) return "var(--red)";
+    if(lvl >= S.alert.th) return "var(--amber)";
+    return "var(--green)";
+  }
+
+  function render(lvl){
+    var el = $("level");
+    el.textContent = lvl.toFixed(1);
+    el.style.color = levelColor(lvl);
+
+    var pct = clamp((lvl - SCALE_MIN) / (SCALE_MAX - SCALE_MIN) * 100, 0, 100);
+    $("needle").style.left = "calc(" + pct + "% - 2px)";
+
+    var ta = $("tickAlert"), tc = $("tickCrit");
+    ta.style.display = "block"; tc.style.display = "block";
+    ta.style.left = clamp((S.alert.th - SCALE_MIN)/(SCALE_MAX-SCALE_MIN)*100, 0, 100) + "%";
+    tc.style.left = clamp((S.crit.th - SCALE_MIN)/(SCALE_MAX-SCALE_MIN)*100, 0, 100) + "%";
+
+    var b = $("badge");
+    if(lvl >= S.crit.th){
+      b.textContent = "CRITIQUE"; b.style.color = "#ffb4b4"; b.style.borderColor = "#7f2d31";
+      $("meterCard").classList.add("alerted");
+    } else if(lvl >= S.alert.th){
+      b.textContent = "TROP BRUYANT"; b.style.color = "#ffe0a3"; b.style.borderColor = "#7a5a1a";
+      $("meterCard").classList.remove("alerted");
+    } else {
+      b.textContent = "NIVEAU OK"; b.style.color = "#9df3d3"; b.style.borderColor = "#1e5c48";
+      $("meterCard").classList.remove("alerted");
+    }
+
+    $("peak").textContent = fmt(S.peak);
+    $("maxall").textContent = fmt(S.maxAll);
+
+    if(S.leqWin.length){
+      var sum = 0;
+      for(var i=0;i<S.leqWin.length;i++) sum += S.leqWin[i];
+      var leq = 10*Math.log10(sum / S.leqWin.length);
+      $("leq").textContent = isFinite(leq) ? leq.toFixed(1) : "--";
+    }
+
+    var secs = Math.round(S.aboveMs/1000);
+    $("overtime").textContent = secs < 60 ? (secs + " s") :
+      (Math.floor(secs/60) + " min " + (secs%60) + " s");
+  }
+
+  /* ---------- graph ---------- */
+  var cv = $("graph"), cx = cv.getContext("2d");
+  function sizeCanvas(){
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+    cx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener("resize", function(){ sizeCanvas(); drawGraph(); });
+
+  function drawGraph(){
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if(!w || !h) return;
+    cx.clearRect(0,0,w,h);
+
+    // grille
+    cx.strokeStyle = "rgba(34,48,61,.7)"; cx.lineWidth = 1;
+    for(var g=0; g<=4; g++){
+      var y = h - (g/4)*h;
+      cx.beginPath(); cx.moveTo(0,y); cx.lineTo(w,y); cx.stroke();
+    }
+    // lignes de seuil
+    function yFor(v){ return h - ((clamp(v,SCALE_MIN,SCALE_MAX)-SCALE_MIN)/(SCALE_MAX-SCALE_MIN))*h; }
+    cx.setLineDash([4,4]);
+    cx.strokeStyle = "rgba(251,191,36,.55)";
+    cx.beginPath(); cx.moveTo(0,yFor(S.alert.th)); cx.lineTo(w,yFor(S.alert.th)); cx.stroke();
+    cx.strokeStyle = "rgba(248,113,113,.6)";
+    cx.beginPath(); cx.moveTo(0,yFor(S.crit.th)); cx.lineTo(w,yFor(S.crit.th)); cx.stroke();
+    cx.setLineDash([]);
+
+    if(!S.hist.length) return;
+    var span = 60000; // 60 s
+    var tEnd = now();
+    var grad = cx.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"rgba(56,189,248,.35)");
+    grad.addColorStop(1,"rgba(56,189,248,.02)");
+
+    cx.beginPath();
+    var started = false;
+    for(var i=0;i<S.hist.length;i++){
+      var p = S.hist[i];
+      var x = w - ((tEnd - p.t)/span)*w;
+      if(x < 0) continue;
+      var y = yFor(p.v);
+      if(!started){ cx.moveTo(x,y); started = true; } else { cx.lineTo(x,y); }
+    }
+    if(started){
+      cx.lineTo(w, h); cx.lineTo(Math.max(0, w - ((tEnd - S.hist[0].t)/span)*w), h);
+      cx.closePath(); cx.fillStyle = grad; cx.fill();
+    }
+
+    cx.beginPath();
+    started = false;
+    for(var j=0;j<S.hist.length;j++){
+      var q = S.hist[j];
+      var xx = w - ((tEnd - q.t)/span)*w;
+      if(xx < 0) continue;
+      var yy = yFor(q.v);
+      if(!started){ cx.moveTo(xx,yy); started = true; } else { cx.lineTo(xx,yy); }
+    }
+    cx.strokeStyle = "#38bdf8"; cx.lineWidth = 2; cx.lineJoin = "round"; cx.stroke();
+  }
+  setInterval(function(){ if(S.running) drawGraph(); }, 500);
+
+  /* ---------- log ---------- */
+  function renderLog(){
+    var ul = $("log");
+    ul.innerHTML = "";
+    if(!S.log.length){
+      var li = document.createElement("li");
+      li.className = "empty"; li.textContent = "Aucune alerte pour l'instant.";
+      ul.appendChild(li);
+      $("logCount").textContent = "";
+      return;
+    }
+    S.log.slice(0,100).forEach(function(e){
+      var li = document.createElement("li");
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = e.kind === "crit" ? "var(--red)" : "var(--amber)";
+      var t = document.createElement("span"); t.className = "t"; t.textContent = hhmmss(new Date(e.t));
+      var lvl = document.createElement("span"); lvl.className = "lvl"; lvl.textContent = e.lvl.toFixed(0) + " dB";
+      var tag = document.createElement("span"); tag.className = "tag";
+      tag.textContent = e.kind === "crit" ? "critique" : "seuil " + S.alert.th;
+      li.appendChild(dot); li.appendChild(t); li.appendChild(lvl); li.appendChild(tag);
+      ul.appendChild(li);
+    });
+    $("logCount").textContent = "· " + S.log.length + " alerte" + (S.log.length>1?"s":"");
+  }
+
+  function exportCsv(){
+    if(!S.log.length){ toast("Aucune alerte à exporter"); return; }
+    var lines = ["heure;niveau_dB;seuil;type"];
+    S.log.slice().reverse().forEach(function(e){
+      lines.push([
+        new Date(e.t).toLocaleString("fr-FR"),
+        e.lvl.toFixed(1),
+        e.kind === "crit" ? S.crit.th : S.alert.th,
+        e.kind === "crit" ? "critique" : "alerte"
+      ].join(";"));
+    });
+    var blob = new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "sonogard-alertes-" + new Date().toISOString().slice(0,10) + ".csv";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast("CSV exporté");
+  }
+
+  /* ---------- wire up ---------- */
+  $("btnStart").addEventListener("click", start);
+  $("btnStop").addEventListener("click", stop);
+  $("btnDemo").addEventListener("click", function(){
+    S.demo = !S.demo;
+    this.classList.toggle("primary", S.demo);
+    toast(S.demo ? "Mode démo activé" : "Mode démo désactivé");
+  });
+  $("btnTest").addEventListener("click", function(){
+    ensureCtx();
+    fire("alert", S.alert.th + 3);
+  });
+  $("btnCsv").addEventListener("click", exportCsv);
+  $("btnClear").addEventListener("click", function(){ S.log = []; renderLog(); toast("Journal effacé"); });
+
+  function numberHandler(id, fn){
+    var el = $(id);
+    el.addEventListener("change", function(){
+      var v = parseFloat(el.value);
+      if(!isFinite(v)) return;
+      fn(v); el.value = v; saveCfg(); drawGraph();
+    });
+  }
+  numberHandler("thAlert", function(v){ S.alert.th = clamp(v,30,130); });
+  numberHandler("delayAlert", function(v){ S.alert.delay = clamp(v,0,60); });
+  numberHandler("repeatAlert", function(v){ S.alert.repeat = clamp(v,5,600); });
+  numberHandler("thCrit", function(v){ S.crit.th = clamp(v,30,140); });
+  numberHandler("offset", function(v){ S.offset = clamp(v,60,140); });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".seg button"), function(b){
+    b.addEventListener("click", function(){ S.weight = b.dataset.w; setWeightUI(); saveCfg(); });
+  });
+
+  $("optSound").addEventListener("change", function(){ S.sound = this.checked; saveCfg(); });
+  $("optNotif").addEventListener("change", function(){
+    S.notif = this.checked; saveCfg();
+    if(S.notif && "Notification" in window && Notification.permission === "default"){
+      Notification.requestPermission();
+    }
+  });
+  $("optVibe").addEventListener("change", function(){ S.vibe = this.checked; saveCfg(); });
+
+  loadCfg();
+  sizeCanvas();
+  renderLog();
+  drawGraph();
+  setRunningUI();
+  $("btnDemo").classList.remove("primary");
+})();
+</script>
+</body>
+</html>
